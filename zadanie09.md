@@ -9,3 +9,6 @@ Po jeszcze kilku probach logowania w grafanie mozna odczytac 12 prób dla found=
 
 Etykieta found ze względu na bezpieczeństwo i szeregi czasowe Prometheusa; dluzsze teksty powoduja zuzycie procesora i pamięci przez kontener
 Licznik po docker compose up -d --build log nie restartuje się tzn. zachowuje swoja wartość, ponieważ prometheus pobral juz wczesniej te wartosci i przechowuje je
+
+# 9.2
+

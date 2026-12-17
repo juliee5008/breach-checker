@@ -57,9 +57,24 @@ jobs:
           run: docker build -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" frontend
         - name: Publikacja
           run: docker push --all-tags "$IMAGE"
+  build-log:
+      runs-on: ubuntu-24.04
+      permissions:
+        contents: read
+        packages: write
+      steps:
+        - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        - name: Nazwa obrazu (w nazwie obrazu tylko małe litery)
+          run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/breach-checker-log" >> "$GITHUB_ENV"
+        - name: Logowanie do GHCR
+          run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+        - name: Budowanie obrazu produkcyjnego
+          run: docker build -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" log
+        - name: Publikacja
+          run: docker push --all-tags "$IMAGE"
 
   verify:
-    needs: [build-and-push, build-frontend]
+    needs: [build-and-push, build-frontend, build-log]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -75,7 +90,7 @@ jobs:
       - name: Logowanie do GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       - name: Pobranie obrazów z rejestru
-        run: docker compose pull backend frontend
+        run: docker compose pull backend frontend log
       - name: Uruchomienie całego projektu
         run: docker compose up -d --wait
       - name: Test dymny - zapytania przez frontend, jak z przeglądarki
@@ -88,6 +103,10 @@ jobs:
       - name: Logi przy błędzie
         if: failure()
         run: docker compose logs
+      - name: Usługa log zapisała próbę
+        run: |
+          docker compose logs log | grep "'hash_prefix': '7c4a8'"
+
   promote:
       needs: verify
       runs-on: ubuntu-24.04
@@ -102,3 +121,4 @@ jobs:
             OWNER="${GITHUB_REPOSITORY_OWNER,,}"
             docker buildx imagetools create -t "ghcr.io/$OWNER/breach-checker-backend:latest" "ghcr.io/$OWNER/breach-checker-backend:$GITHUB_SHA"
             docker buildx imagetools create -t "ghcr.io/$OWNER/breach-checker-frontend:latest" "ghcr.io/$OWNER/breach-checker-frontend:$GITHUB_SHA"
+            docker buildx imagetools create -t "ghcr.io/$OWNER/breach-checker-log:latest" "ghcr.io/$OWNER/breach-checker-log:$GITHUB_SHA"
