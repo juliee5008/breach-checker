@@ -87,6 +87,7 @@ jobs:
         run: |
           echo "BACKEND_IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/breach-checker-backend:$GITHUB_SHA" >> "$GITHUB_ENV"
           echo "FRONTEND_IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/breach-checker-frontend:$GITHUB_SHA" >> "$GITHUB_ENV"
+          echo "FRONTEND_IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/breach-checker-log:$GITHUB_SHA" >> "$GITHUB_ENV"
       - name: Logowanie do GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       - name: Pobranie obrazów z rejestru
@@ -116,7 +117,7 @@ jobs:
       steps:
         - name: Logowanie do GHCR
           run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-        - name: Nadanie tagu latest obu obrazom bez pobierania warstw
+        - name: Nadanie tagu latest obrazom bez pobierania warstw
           run: |
             OWNER="${GITHUB_REPOSITORY_OWNER,,}"
             docker buildx imagetools create -t "ghcr.io/$OWNER/breach-checker-backend:latest" "ghcr.io/$OWNER/breach-checker-backend:$GITHUB_SHA"
