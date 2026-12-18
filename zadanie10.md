@@ -1,4 +1,4 @@
-# zad 1
+# zad 10.1
 
 PS C:\Users\lab04\jj_cyber\breach-checker> kubectl get pods -w
 NAME                        READY   STATUS    RESTARTS      AGE
@@ -44,5 +44,96 @@ cap_drop: - ALL  -> capabilities: drop: ["ALL"]
 tmpfs: - /tmp -> cała sekcja z volumeMounts i volumes
 
 
+Przy zmianie wzoru Poda najpierw tworzone są nowe pody, i dopiero gdy to się uda (stan Ready) usuwane są stare pody
 
-CapEff: 0000000000000000 oznacza, że odebrano wszystkie uprawnienia jądra
+CapEff: 0000000000000000 oznacza, że procesowi odebrano wszystkie uprawnienia jądra
+
+# 10.2
+
+PS C:\Users\Julia\breach-checker> '{"hash":"bc45408273d7e1914b741c3407b0b559764f7876"}' | curl.exe -s -X POST http://localhost:8080/api/check -H "Content-Type: application/json" -d '@-'
+{"found":false}
+
+PS C:\Users\Julia\breach-checker> kubectl exec deploy/db -- psql -U breach -d breachdb -c "INSERT INTO leaked_hashes VALUES ('bc45408273d7e1914b741c3407b0b559764f7876');" 
+INSERT 0 1
+
+PS C:\Users\Julia\breach-checker> kubectl exec deploy/redis -- redis-cli DEL bc45408273d7e1914b741c3407b0b559764f7876
+1
+
+PS C:\Users\Julia\breach-checker> '{"hash":"bc45408273d7e1914b741c3407b0b559764f7876"}' | curl.exe -s -X POST http://localhost:8080/api/check -H "Content-Type: application/json" -d '@-'
+{"found":true}
+
+PS C:\Users\Julia\breach-checker> kubectl delete pod -l app=db
+pod "db-99dccd974-8zmr6" deleted from default namespace
+
+PS C:\Users\Julia\breach-checker> '{"hash":"bc45408273d7e1914b741c3407b0b559764f7876"}' | curl.exe -s -X POST http://localhost:8080/api/check -H "Content-Type: application/json" -d '@-'
+{"found":true}
+
+PS C:\Users\Julia\breach-checker> kubectl exec deploy/db -- psql -U breach -d breachdb -c "INSERT INTO leaked_hashes VALUkubectl exec deploy/db -- psql -U breach -d breachdb -c "SELECT COUNT(*) FROM leaked_hashes;"
+ count 
+-------
+    89
+(1 row)
+
+PS C:\Users\Julia\breach-checker> kubectl logs -l app=backend --prefix --tail 5
+[pod/backend-69db88c886-4bz2v/backend] [2026-12-18 09:15:13 +0000] [8] [INFO] Booting worker with pid: 8
+[pod/backend-69db88c886-4bz2v/backend] check: hash=bc454... cache=miss
+[pod/backend-69db88c886-4bz2v/backend] check: hash=bc454... cache=hit
+[pod/backend-69db88c886-gcd78/backend] [2026-12-18 09:15:18 +0000] [7] [INFO] Booting w
+[pod/backend-69db88c886-gcd78/backend] [2026-12-18 09:15:18 +0000] [8] [INFO] Booting worker with pid: 8
+[pod/backend-69db88c886-gcd78/backend] W bazie jest 89 hashy
+[pod/backend-69db88c886-gcd78/backend] W bazie jest 89 hashy
+[pod/backend-69db88c886-gcd78/backend] check: hash=bc454... cache=miss
+
+PS C:\Users\Julia\breach-checker> kubectl exec deploy/redis -- redis-cli DEL bc45408273d7e1914b741c3407b0b559764f7876
+1
+
+PS C:\Users\Julia\breach-checker> '{"hash":"bc45408273d7e1914b741c3407b0b559764f7876"}' | curl.exe -s -X POST http://localhost:8080/api/check -H "Content-Type: application/json" -d '@-'
+{"found":false}
+
+Po usunięciu Poda bazy backend nadal odpowiadał true, poniewaz hash byl zapisany w cache. Po usunięciu poda bazy, nowy pod został stworzony od zera na podstawie pliku sql. W przypadku wolumenu pgdata w Compose, samo down i up na kontenerze bazy nie usunełoby zawartości jej tabel (wymagane down -v), przez zapisanie ich w wolumenie
+
+# 10.3
+
+PS C:\Users\Julia\breach-checker> kubectl exec deploy/frontend -- nslookup backend
+Server:         10.96.0.10
+Address:        10.96.0.10:53
+** server can't find backend.cluster.local: NXDOMAIN
+
+Name:   backend.default.svc.cluster.local
+Address: 10.97.85.168
+
+** server can't find backend.svc.cluster.local: NXDOMAIN
+
+** server can't find backend.svc.cluster.local: NXDOMAIN
+
+command terminated with exit code 1
+
+
+[pod/backend-69db88c886-4bz2v/backend] check: hash=bc454... cache=hit
+[pod/backend-69db88c886-4bz2v/backend] check: hash=7110e... cache=miss
+[pod/backend-69db88c886-g8w5q/backend] check: hash=7e555... cache=miss
+[pod/backend-69db88c886-g8w5q/backend] check: hash=7e555... cache=hit
+[pod/backend-69db88c886-g8w5q/backend] check: hash=7e555... cache=hit
+[pod/backend-69db88c886-gcd78/backend] check: hash=bc454... cache=miss
+[pod/backend-69db88c886-gcd78/backend] check: hash=bc454... cache=miss
+[pod/backend-69db88c886-gcd78/backend] check: hash=bc454... cache=miss
+[pod/backend-69db88c886-gcd78/backend] check: hash=bc454... cache=miss
+
+PS C:\Users\Julia\breach-checker> kubectl apply -f k8s/backend.yaml
+deployment.apps/backend configured
+service/backend unchanged
+PS C:\Users\Julia\breach-checker> kubectl get pods -l app=backend
+NAME                       READY   STATUS    RESTARTS   AGE
+backend-69db88c886-4bz2v   1/1     Running   0          19m
+backend-69db88c886-gcd78   1/1     Running   0          19m
+
+PS C:\Users\Julia\breach-checker> '{al}s\n" -X POST http://localhost:8080/api/check -H "Content-Type: application/json" -d 
+'@-'
+{"found":true}
+ czas: 1.013658s
+
+Tutaj nslookup zwrocił jeden adres IP, w przypadku Compose były to 3. Frontendu nie trzeba było przebudowywać, ponieważ wszystkie repliki backendu znajdują się pod jednym adresem (clusterIp), a rozdzielenie tego ruchu na różne repliki jest dokonywane już tam, po stronie samego klastra. 
+
+Stan pożądany jest opisany w pliku backend.yaml, dlatego po apply zredukowano liczbe backendów do 2, tak jak było zadeklarowane w tym pliku.
+
+W przypadku kubernetesa, po zatrzymaniu usługi log jej adres nie jest usuwany z DNS klastra (w przeciwieństwie do COmpose).; Service ma stały wirtualny adres IP. Wtedy nie ma problemu, gdy backend próbuje otrzyamc odpowiedź z log; service ktory nie ma podów od razu odrzuca prośbę backendu, dzieki czemu backend szybko obsługuje wyjątek. W przyapdku Compose trwało to dłużej, bo backend musiał poradzić sobie z nieistniejącym w DNS adresem log.
