@@ -19,6 +19,23 @@ spec:
           imagePullPolicy: Never  # obraz tylko z lokalnego Dockera - klaster nie szuka go w rejestrze
           ports:
             - containerPort: 5001
+          resources:
+            requests:
+              memory: "50Mi"
+              cpu: "250m"
+            limits:
+              memory: "64Mi"
+              cpu: "500m"
+          readinessProbe:             # gotowy = /health odpowiada 200 (baza działa); nie = Service pomija Pod
+            httpGet:
+              path: /health
+              port: 5001
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:              # żywy = proces przyjmuje połączenia; nie = restart kontenera
+            tcpSocket:
+              port: 5001
+            periodSeconds: 10
           securityContext:
             readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
