@@ -12,7 +12,7 @@ Licznik po docker compose up -d --build log nie restartuje się tzn. zachowuje s
 
 # 9.2
 
-Zielone uruchomienie workflow: https://github.com/juliee5008/breach-checker/actions/runs/50163915566
+Zielone uruchomienie workflow: https://github.com/juliee5008/breach-checker/actions/runs/50171825394
 
 Run docker compose logs log | grep "'hash_prefix': '7c4a8'"
 time="2026-12-17T21:40:37Z" level=warning msg="The \"GRAFANA_PASSWORD\" variable is not set. Defaulting to a blank string."
